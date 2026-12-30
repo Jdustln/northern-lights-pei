@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Can I see the northern lights in PEI tonight?</title>
+    <style>
+      body { background: #0b1026; color: white; font-family: sans-serif; text-align: center; padding: 40px; }
+      #answer { font-size: 48px; margin: 30px 0; }
+      .small { color: #aab; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>Can I see the northern lights in PEI tonight? 🌌</h1>
+    <div id="answer">Checking...</div>
+    <p id="details"></p>
+    <p class="small">Data: NOAA Space Weather Prediction Center and Open-Meteo (CC BY 4.0)</p>
+
+    <script>
+      async function checkAurora() {
+        const kpUrl = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json";
+        const cloudUrl = "https://api.open-meteo.com/v1/forecast?latitude=46.24&longitude=-63.13&hourly=cloud_cover&timezone=America%2FHalifax&forecast_days=2";
+
+        try {
+          // 1. Get the data
+          const kpData = await (await fetch(kpUrl)).json();
+          const weather = await (await fetch(cloudUrl)).json();
+
+          // 2. Find the strongest Kp in the next 12 hours
+          const now = new Date();
+          const later = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+          let maxKp = 0;
+          for (const row of kpData) {
+            const start = new Date(row.time_tag + "Z");
+            const end = new Date(start.getTime() + 3 * 60 * 60 * 1000);
+            if (end >= now && start <= later && row.kp > maxKp) {
+              maxKp = row.kp;
+            }
+          }
+
+          // 3. Average cloud cover in the next 12 hours
+          let total = 0;
+          let count = 0;
+          for (let i = 0; i < weather.hourly.time.length; i++) {
+            const hour = new Date(weather.hourly.time[i]);
+            if (hour >= now && hour <= later) {
+              total += weather.hourly.cloud_cover[i];
+              count++;
+            }
+          }
+          const cloud = Math.round(total / count);
+
+          // 4. Decide the answer
+          let answer;
+          if (cloud >= 50) {
+            answer = "NO ☁️ Too cloudy";
+          } else if (maxKp >= 6) {
+            answer = "YES! 🌌 Go outside";
+          } else if (maxKp >= 5) {
+            answer = "MAYBE 👀 Look north";
+          } else {
+            answer = "NO 😴 Aurora too weak";
+          }
+
+          // 5. Show it on the page
+          document.getElementById("answer").textContent = answer;
+          document.getElementById("details").textContent =
+            "Strongest Kp tonight: " + maxKp.toFixed(1) + " (PEI usually needs 6+) | Cloud cover: " + cloud + "%";
+        } catch (error) {
+          document.getElementById("answer").textContent = "Could not load data 😢";
+        }
+      }
+
+      checkAurora();
+    </script>
+  </body>
+</html>
